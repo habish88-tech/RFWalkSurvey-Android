@@ -1,0 +1,38 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          Z=$(find . -name "*.zip" -not -path "./.git/*" | head -1)
+          if [ -z "$Z" ]; then echo "No zip found"; exit 1; fi
+          echo "Using $Z"
+          unzip -q -o "$Z" -d src
+          S=$(find src -name settings.gradle.kts | head -1)
+          echo "P=$(dirname "$S")" >> $GITHUB_ENV
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+        working-directory: ${{ env.P }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RFSurvey-apk
+          path: ${{ env.P }}/app/build/outputs/apk/debug/app-debug.apk
